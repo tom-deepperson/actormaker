@@ -6,9 +6,10 @@ import { type CharacterSheet, displayName, level, normalizedForSave, parseSheet,
 import { classLabel } from './classes';
 import { type TrackerState, afterLevelUp, normalizeTracker, trackerFromCharacter } from './tracker';
 import { type CombatSession, inactiveSession } from './combat';
+import { type Notebook, emptyNotebook, normalizeNotebook } from './notebook';
 
 const DB_NAME = 'actormaker';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 /** Owner of the shared scene backgrounds in the images store (character slugs own their portraits). */
 export const BACKGROUNDS_OWNER = '_backgrounds';
@@ -40,6 +41,8 @@ function open(): Promise<IDBDatabase> {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'slug' });
       }
       if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings');
+      // v3: the adventure notebook.
+      if (!db.objectStoreNames.contains('notebooks')) db.createObjectStore('notebooks', { keyPath: 'slug' });
       // v2: portrait cutouts, scene backgrounds and their manifest.json, as Blobs.
       if (!db.objectStoreNames.contains('images')) {
         db.createObjectStore('images', { keyPath: 'id' }).createIndex('owner', 'owner');
@@ -61,7 +64,7 @@ function open(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-type StoreName = 'characters' | 'trackers' | 'combat' | 'settings' | 'images';
+type StoreName = 'characters' | 'trackers' | 'combat' | 'settings' | 'images' | 'notebooks';
 
 function wrap<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -123,6 +126,7 @@ export async function deleteCharacter(slug: string): Promise<void> {
   await del('characters', slug);
   await del('trackers', slug);
   await del('combat', slug);
+  await del('notebooks', slug);
   await clearImages(slug);
 }
 
@@ -183,6 +187,31 @@ export async function loadCombat(slug: string): Promise<CombatSession> {
 
 export const saveCombat = (s: CombatSession) => put('combat', s);
 
+// ---------------------------------------------------------------- notebook
+
+export async function loadNotebook(slug: string): Promise<Notebook> {
+  const n = await get<Notebook>('notebooks', slug);
+  return n ? normalizeNotebook(n) : emptyNotebook(slug);
+}
+
+/** Read, change and write in one transaction, so a rest and a note saved together can't overwrite each other. */
+export async function updateNotebook(slug: string, fn: (n: Notebook) => Notebook): Promise<Notebook> {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const t = db.transaction('notebooks', 'readwrite');
+    const store = t.objectStore('notebooks');
+    let next: Notebook;
+    const req = store.get(slug);
+    req.onsuccess = () => {
+      next = fn(req.result ? normalizeNotebook(req.result as Notebook) : emptyNotebook(slug));
+      store.put(next);
+    };
+    t.oncomplete = () => resolve(next);
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error ?? new Error('Saving the notebook failed (storage may be full).'));
+  });
+}
+
 // ---------------------------------------------------------------- images (portraits and backgrounds)
 
 /** One imported file. `owner` is a character slug, or BACKGROUNDS_OWNER for the shared scenes. */
@@ -232,13 +261,14 @@ export interface BackupBundle {
   format: 'actormaker-backup';
   version: 1;
   exportedAt: string;
-  characters: { slug: string; importedAt: number; sheet: CharacterSheet; tracker?: TrackerState; combat?: CombatSession }[];
+  characters: { slug: string; importedAt: number; sheet: CharacterSheet; tracker?: TrackerState; combat?: CombatSession; notebook?: Notebook }[];
 }
 
 export async function exportAll(): Promise<BackupBundle> {
   const chars = await all<StoredCharacter>('characters');
   const trackers = new Map((await all<TrackerState>('trackers')).map((t) => [t.slug, t]));
   const combat = new Map((await all<CombatSession>('combat')).map((c) => [c.slug, c]));
+  const notebooks = new Map((await all<Notebook>('notebooks')).map((n) => [n.slug, n]));
   return {
     format: 'actormaker-backup',
     version: 1,
@@ -249,6 +279,7 @@ export async function exportAll(): Promise<BackupBundle> {
       sheet: c.sheet,
       tracker: trackers.get(c.slug),
       combat: combat.get(c.slug),
+      notebook: notebooks.get(c.slug),
     })),
   };
 }
@@ -256,13 +287,14 @@ export async function exportAll(): Promise<BackupBundle> {
 export const isBackupBundle = (v: unknown): v is BackupBundle =>
   typeof v === 'object' && v !== null && (v as BackupBundle).format === 'actormaker-backup' && Array.isArray((v as BackupBundle).characters);
 
-/** Restore a backup: same slugs are overwritten with the backed-up sheet, tracker and combat state. */
+/** Restore a backup: same slugs are overwritten with the backed-up sheet, tracker, combat state and notebook. */
 export async function restoreAll(bundle: BackupBundle): Promise<number> {
   for (const c of bundle.characters) {
     const sheet = parseSheet(c.sheet);
     await saveCharacter(c.slug, sheet, c.importedAt);
     if (c.tracker) await saveTracker(normalizeTracker({ ...c.tracker, slug: c.slug }));
     if (c.combat) await saveCombat({ ...c.combat, slug: c.slug });
+    if (c.notebook) await put('notebooks', normalizeNotebook({ ...c.notebook, slug: c.slug }));
   }
   return bundle.characters.length;
 }

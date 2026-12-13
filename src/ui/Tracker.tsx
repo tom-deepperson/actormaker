@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { abilityModifier, type Feature, formatModifier, restLabel } from '../data/model';
 import {
-  adjustHp, afterRest, applyDamage, applyHealing, hitDiceRemainingByDie, hitDiceTotals, PACT, restoreSpellSlot,
+  adjustHp, applyDamage, applyHealing, hitDiceRemainingByDie, hitDiceTotals, PACT, restoreSpellSlot,
   setFeatureUses, setHp, slotLabel, slotsRemaining, spellSlotMax, spendHitDie, useFeature, useSpellSlot,
 } from '../data/tracker';
 import type { CharacterHandle, CharacterState } from './useCharacter';
@@ -114,7 +114,7 @@ export function TrackerCard({ c, h }: { c: CharacterState; h: CharacterHandle })
               <button
                 class="primary"
                 onClick={() => {
-                  h.updateTracker((t, s) => afterRest(t, s, confirm, Date.now()));
+                  h.rest(confirm);
                   setConfirm(null);
                 }}
               >

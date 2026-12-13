@@ -16,6 +16,11 @@ Stack: Vite + TypeScript + Preact, a hand-written service worker, Vitest. The bu
 - **Combat session:** enter/exit combat, rounds, action/bonus/reaction/move, timed effects and conditions. Kit timers such as Giant's Might are added on entering combat.
 - **Combat board:** "Roll initiative" starts combat; a turn bar with four economy orbs; every attack, turn option, limited-use feature, cantrip, spell and standard action as a card, filtered by cost. Using a card spends its use, spell slot and economy orb (Action Surge gives the action back). Dice roller with advantage, disadvantage and critical damage.
 - **Explore board (Non-combat):** all 18 skills, ability checks and saves to tap and roll, passive senses, utility traits with uses, and rests.
+- **Adventure notebook (📓 on a sheet):** notes on people, places, things, events and factions, with labelled links
+  between them and to your character. **Diagram** shows them as a network you can drag, pan and zoom. **Timeline**
+  takes events as "how long ago" the DM says they happened, shows births (yours from the sheet's age, and any person you
+  give an age), and keeps a day count: a short rest adds an hour, a long rest a day (or 8 hours, your choice), and you
+  can add time that passes. Removing a time-log entry winds the clock back (it doesn't undo the rest's HP or slots). Saved per character and included in backups.
 - **Coins and encumbrance:** gain and spend with automatic change, set exact amounts, coin weight, and variant encumbrance (sheet rule or player toggle).
 - **Inventory:** consumables, carried gear, storage locations (stash and take), magic items.
 - **DM handoff:** player-safe or DM copy, with copy, share (Web Share) or file download.

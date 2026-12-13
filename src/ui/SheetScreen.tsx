@@ -33,10 +33,11 @@ interface Props {
   onAi: () => void;
   onPortrait: () => void;
   onPlay: () => void;
+  onNotebook: () => void;
   toast: (msg: string) => void;
 }
 
-export function SheetScreen({ slug, settings, onSettings, onBack, onAi, onPortrait, onPlay, toast }: Props) {
+export function SheetScreen({ slug, settings, onSettings, onBack, onAi, onPortrait, onPlay, onNotebook, toast }: Props) {
   const h = useCharacter(slug);
   const [menu, setMenu] = useState(false);
   const [handoff, setHandoff] = useState(false);
@@ -62,6 +63,7 @@ export function SheetScreen({ slug, settings, onSettings, onBack, onAi, onPortra
             </button>
           )}
           <h1>{c ? sheetTitle(c.sheet, ctx) : 'Loading…'}</h1>
+          <button class="icon ghost" aria-label="Adventure notebook (notes, diagram, timeline)" onClick={onNotebook}>📓</button>
           <button class="icon ghost" aria-label="Play mode (portrait with HUD)" onClick={onPlay}>🎭</button>
           <button class="icon ghost" aria-label="AI assistant (level up, events, rules)" onClick={onAi}>✨</button>
           <button class="icon ghost" aria-label="Character menu" onClick={() => setMenu(true)}>⋯</button>
@@ -99,6 +101,7 @@ export function SheetScreen({ slug, settings, onSettings, onBack, onAi, onPortra
           onAi={onAi}
           onPortrait={onPortrait}
           onPlay={onPlay}
+          onNotebook={onNotebook}
           toast={toast}
         />
       )}
@@ -190,6 +193,7 @@ function CharacterMenu(props: {
   onAi: () => void;
   onPortrait: () => void;
   onPlay: () => void;
+  onNotebook: () => void;
   toast: (m: string) => void;
 }) {
   const { c, settings, onSettings, toast } = props;
@@ -245,6 +249,7 @@ function CharacterMenu(props: {
         <button class="grow" onClick={props.onPlay}>🎭 Play mode</button>
         <button class="grow" onClick={props.onPortrait}>🖼 Portrait mode</button>
       </div>
+      <button class="wide" onClick={props.onNotebook}>📓 Adventure notebook: notes, diagram, timeline</button>
       <button class="wide" onClick={props.onHandoff}>DM handoff…</button>
       <button class="wide" onClick={() => void exportJson()}>Export character.json</button>
       <label class="btn wide">

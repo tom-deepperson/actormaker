@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { type Feature, formatModifier } from '../data/model';
 import { abilities, passives, skills, utilityFeatures } from '../data/exploreBoard';
-import { afterRest, useFeature } from '../data/tracker';
+import { useFeature } from '../data/tracker';
 import type { CharacterHandle, CharacterState } from './useCharacter';
 import { Card, Dialog } from './common';
 import { type RollRequest, RollDialog } from './RollDialog';
@@ -118,7 +118,7 @@ export function ExploreBoard({ c, h, hideSecret }: { c: CharacterState; h: Chara
               <button
                 class="primary"
                 onClick={() => {
-                  h.updateTracker((t, sheet) => afterRest(t, sheet, confirmRest, Date.now()));
+                  h.rest(confirmRest);
                   setConfirmRest(null);
                 }}
               >

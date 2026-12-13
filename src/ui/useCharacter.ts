@@ -1,9 +1,10 @@
 /** Loads one character with its tracker and combat session; every change is saved to IndexedDB. */
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { CharacterSheet } from '../data/model';
-import type { TrackerState } from '../data/tracker';
+import { type RestType, type TrackerState, afterRest } from '../data/tracker';
+import { restTime } from '../data/notebook';
 import type { CombatSession } from '../data/combat';
-import { loadCharacter, loadCombat, loadTracker, saveCharacter, saveCombat, saveTracker } from '../data/db';
+import { loadCharacter, loadCombat, loadTracker, saveCharacter, saveCombat, saveTracker, updateNotebook } from '../data/db';
 
 export interface CharacterState {
   sheet: CharacterSheet;
@@ -18,6 +19,8 @@ export interface CharacterHandle {
   updateTracker: (fn: (t: TrackerState, s: CharacterSheet) => TrackerState | null) => void;
   updateCombat: (fn: (c: CombatSession, s: CharacterSheet) => CombatSession) => void;
   updateSheet: (fn: (s: CharacterSheet) => CharacterSheet) => void;
+  /** Short or long rest: updates the tracker and moves the notebook's clock on. */
+  rest: (type: RestType) => void;
   reload: () => void;
 }
 
@@ -81,5 +84,14 @@ export function useCharacter(slug: string): CharacterHandle {
     [slug],
   );
 
-  return { state, error, updateTracker, updateCombat, updateSheet, reload: () => void load() };
+  const rest = useCallback(
+    (type: RestType) => {
+      if (!latest.current) return;
+      updateTracker((t, sheet) => afterRest(t, sheet, type, Date.now()));
+      void updateNotebook(slug, (n) => restTime(n, type));
+    },
+    [slug, updateTracker],
+  );
+
+  return { state, error, updateTracker, updateCombat, updateSheet, rest, reload: () => void load() };
 }
