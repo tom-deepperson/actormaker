@@ -63,6 +63,25 @@ describe('taking real people out of pasted text', () => {
     expect(out).not.toMatch(/^to (?:me|dmsam)$/m);
   });
 
+  it.each<[string, string, string[]]>([
+    ['one message body', 'Hey Patty!\n\nCorvin fits well.\n\nLurv,\n\nSam\nShow quoted text', ['Patty', 'Sam']],
+    ['sender and date lines', 'Sam Baker\nJan 6, 2026, 9:50 AM\nto me\n\nHey Patty!\nCorvin fits well.\n\nSam\nShow quoted text\n\nPat Example\n3:52 PM (2 hours ago)\nto Sam\n\nSam,\n\nCorvin fits well.\n\n-Patty', ['Sam Baker', 'Sam', 'Patty', 'Pat Example', 'Pat']],
+    ['short dates', 'Sam Baker Jan 6\nto me\n\nCorvin fits well.\n\nPat Example\nYesterday\nto me\n\nCorvin fits well.', ['Sam Baker', 'Sam', 'Pat Example', 'Pat']],
+    ['nothing from the app at all', 'Corvin fits well.\n\nHey Patty, one more thing.\n\nThanks again!\nSam\n\nP.S. Bring the map.', ['Patty', 'Sam']],
+  ])('finds the writers in mail copied from a phone, with no addresses: %s', (_, text, people) => {
+    const found = detectNames(text, ['Corvin']);
+    expect(new Set(found)).toEqual(new Set(people));
+    const out = redactSource(text, found);
+    expect(out).toContain('Corvin fits well.');
+    expect(out).not.toMatch(/Sam|Pat|Baker|Example|\bJan\b|Yesterday|[AP]M|to me|quoted/);
+  });
+
+  it('does not take list items, headings or wrapped lines of plain notes for people', () => {
+    const notes = 'Day 3, Jan 6\nHi Maren, said the guard.\nLove potion\nHealing Draught\n- Greyford\n-Hob\nThe best of the Ash Legion\nOld Maren\nthey rode\nto Greyford\nKingsport';
+    expect(detectNames(notes)).toEqual([]);
+    expect(redactSource(notes, [])).toBe(notes);
+  });
+
   it("leaves plain notes alone and never blocks the character's own name", () => {
     const notes = 'Met Old Maren.\nShe will sail to Greyford\nAsh Legion\nKingsport';
     expect(detectNames(notes)).toEqual([]);

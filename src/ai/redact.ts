@@ -4,10 +4,16 @@
  */
 
 const DATE_LINE = /^(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?),?(?:\s+\d{4},?)?(?:\s+(?:at\s+)?\d{1,2}:\d{2}\s*(?:am|pm)?)(?:\s+\(.*\))?$/i;
+const TIME_LINE = /^\d{1,2}:\d{2}\s*(?:am|pm)(?:\s+\(.*\))?$/i;
+/** Phones show older mail with no time: "Jan 6". Only trusted right above a "to me" line. */
+const SHORT_DATE = /^(?:yesterday|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:,?\s+\d{4})?)$/i;
 const CLIENT_LINE = /^(?:attachments?|(?:one|\d+) attachments?|[•*\s]*scanned by gmail|reply(?: all)?|forward|show quoted text|sent from my .*|-+ ?(?:forwarded|original) message ?-+)$/i;
 const FIELD_LINE = /^(?:from|to|cc|bcc|reply-to|sent|date):/i;
 const RECIPIENT = '[^\\s,]+(?: [^\\s,]+)?';
 const TO_LINE = new RegExp(`^to ${RECIPIENT}(?:, ?${RECIPIENT})*(?<![.!?;:])$`);
+const TO_ME = /^to me(?:,.*)?$/;
+/** Lines only an email app adds. Phones copy these without the sender's address. */
+const MAIL_MARK = /^(?:show quoted text|[•*\s]*scanned by gmail|sent from my .*|-+ ?(?:forwarded|original) message ?-+)$/i;
 const EMAIL = /[\p{L}\d._%+-]+@[\p{L}\d-]+(?:\.[\p{L}\d-]+)+/gu;
 const ADDRESSED = /<?[\p{L}\d._%+-]+@[\p{L}\d-]+(?:\.[\p{L}\d-]+)+>?/gu;
 const URL_LIKE = /\b(?:https?:\/\/|www\.)\S+/gi;
@@ -16,9 +22,12 @@ const WORD = "\\p{Lu}[\\p{L}'’-]+";
 const NAME = `${WORD}(?:\\s+(?:\\p{Lu}\\.|${WORD})){0,3}`;
 const BEFORE_ADDRESS = new RegExp(`(${NAME})"?\\s*<[^<>\\s]+@[^<>\\s]+>`, 'gu');
 const GREETING = new RegExp(`^(?:hey|hi|hiya|hello|dear|yo)(?: there)?,?\\s+(${NAME})\\s*[,!.:-]*$`, 'iu');
+const INLINE_GREETING = new RegExp(`^(?:[Hh]ey|[Hh]i|[Hh]iya|[Hh]ello|[Dd]ear)(?: there)?,?\\s+(${WORD})\\s*[,!]`, 'u');
 const BARE_GREETING = new RegExp(`^(${WORD})\\s*[,!]$`, 'u');
 const SIGN_OFF = new RegExp(`^[-–—~]?\\s*(${WORD}(?:\\s+${WORD})?)$`, 'u');
 const CLOSING = /^(?:thanks|thank you|cheers|best|regards|kind regards|love|lurv|sincerely|yours|see you|talk soon|ta)\b.{0,20}$/i;
+/** A closing by itself ("Cheers," or "Thanks again!"), clear enough to trust in the middle of a text. */
+const CLOSING_ALONE = /^(?:(?:many )?thanks|thank you|cheers|best|(?:best |kind |warm )?regards|love|lurv|sincerely|yours|see you|talk soon|ta)(?:(?: [\w']+){0,2}[,!.]+)?$/i;
 
 export const PLAYER = '[player]';
 
@@ -41,25 +50,51 @@ export function uniqueNames(names: string[]): string[] {
 export const nameRegex = (name: string, flags = 'gu') =>
   new RegExp(`(?<![\\p{L}\\d])${escapeRegex(name).replace(/\\? /g, '\\s+')}(?![\\p{L}\\d])`, flags);
 
-const isEmailThread = (text: string) => text.search(EMAIL) >= 0;
+const unquote = (raw: string) => raw.replace(/^[>\s]+/, '').trim();
+const isName = (s: string) => new RegExp(`^${NAME}$`, 'u').test(s);
+const isEmailThread = (text: string) =>
+  text.search(EMAIL) >= 0 || text.split(/\r?\n/).map(unquote).some((t) => MAIL_MARK.test(t) || TO_ME.test(t));
 
-type Line = { text: string; role: 'body' | 'drop' | 'header' };
+interface Line {
+  text: string;
+  role: 'body' | 'drop' | 'header';
+  /** Who sent the message, when the line says so without an address. */
+  sender?: string;
+}
 
 function classify(text: string): Line[] {
   const thread = isEmailThread(text);
-  // "to me" is only a header right under another one; anywhere else it is a wrapped line of the story.
+  const raws = text.split(/\r?\n/);
+  const lines = raws.map(unquote);
+  /** The next line that says something, past what the email app adds. */
+  const next = (i: number) => lines.slice(i + 1).find((t) => t && !CLIENT_LINE.test(t)) ?? '';
+  const isDate = (t: string, i: number) => DATE_LINE.test(t) || TIME_LINE.test(t) || (SHORT_DATE.test(t) && TO_ME.test(next(i)));
+  /** "Sam Baker" above a date or "to me", or "Sam Baker Jan 6" on one line. */
+  const senderOf = (t: string, i: number): string | undefined => {
+    const after = next(i);
+    if (isName(t) && !SHORT_DATE.test(t) && (TO_ME.test(after) || isDate(after, lines.indexOf(after, i + 1)))) return t;
+    const words = t.split(/\s+/);
+    for (let n = 1; n <= 4 && n < words.length; n++) {
+      const name = words.slice(0, n).join(' ');
+      if (isName(name) && isDate(words.slice(n).join(' '), i)) return name;
+    }
+    return undefined;
+  };
+  // "to Sam" is only a header right under another one; anywhere else it is a wrapped line of the story.
   let inHeader = false;
-  const line = (raw: string): Line => {
-    const t = raw.replace(/^[>\s]+/, '').trim();
+  const line = (raw: string, i: number): Line => {
+    const t = lines[i];
     if (!thread || !t) return { text: raw, role: 'body' };
     const address = t.search(EMAIL) >= 0;
     if (FIELD_LINE.test(t) || (address && (/>$/.test(t) || /wrote:$/i.test(t) || t.replace(ADDRESSED, '').trim() === ''))) return { text: t, role: 'header' };
-    if (DATE_LINE.test(t) || CLIENT_LINE.test(t) || (inHeader && TO_LINE.test(t))) return { text: t, role: 'drop' };
+    if (isDate(t, i) || CLIENT_LINE.test(t) || TO_ME.test(t) || (inHeader && TO_LINE.test(t))) return { text: t, role: 'drop' };
+    const sender = senderOf(t, i);
+    if (sender) return { text: t, role: 'header', sender };
     return { text: raw, role: 'body' };
   };
-  return text.split(/\r?\n/).map((raw) => {
-    const l = line(raw);
-    if (raw.trim()) inHeader = l.role !== 'body';
+  return raws.map((raw, i) => {
+    const l = line(raw, i);
+    if (lines[i]) inHeader = l.role !== 'body';
     return l;
   });
 }
@@ -79,22 +114,30 @@ export function detectNames(text: string, keep: string[] = []): string[] {
   const messages: string[][] = [[]];
   for (const l of classify(text)) {
     for (const m of l.text.matchAll(BEFORE_ADDRESS)) add(m[1]);
-    if (l.role === 'header') {
-      if (messages[messages.length - 1].length) messages.push([]);
-      const field = /^(?:from|to|cc|bcc):\s*(.+)$/i.exec(l.text);
-      if (field) for (const part of field[1].replace(ADDRESSED, '').split(/[,;]/)) if (new RegExp(`^${NAME}$`, 'u').test(part.trim())) add(part.trim());
-    } else if (l.role === 'drop') {
-      const to = /^to (.+)$/.exec(l.text);
-      if (to) for (const part of to[1].split(/,\s*/)) if (new RegExp(`^${NAME}$`, 'u').test(part.trim())) add(part.trim());
-    } else if (l.text.trim()) messages[messages.length - 1].push(l.text.trim());
+    if (l.sender) add(l.sender);
+    if (l.role === 'body') {
+      if (l.text.trim()) messages[messages.length - 1].push(unquote(l.text));
+      continue;
+    }
+    // Headers and "Show quoted text" both end a message, so the line before may be a sign-off.
+    if (messages[messages.length - 1].length) messages.push([]);
+    const to = /^(?:(?:from|to|cc|bcc):\s*|to )(.+)$/i.exec(l.text);
+    if (to) for (const part of to[1].replace(ADDRESSED, '').split(/[,;]/)) if (isName(part.trim())) add(part.trim());
   }
+  const signedOff = (body: string[], i: number) => (i > 0 && CLOSING_ALONE.test(body[i - 1]) ? SIGN_OFF.exec(body[i]) : null);
+  // A closing and a name make it a letter, even with nothing from an email app.
+  const letter = thread || messages.some((body) => body.some((_, i) => signedOff(body, i)));
   for (const body of messages) {
-    if (!body.length) continue;
-    const hello = GREETING.exec(body[0]) ?? (thread ? BARE_GREETING.exec(body[0]) : null);
-    // The regex ignores case for "hey", so check the name itself is written as one.
-    if (hello && /^\p{Lu}/u.test(hello[1])) add(hello[1]);
-    const last = body.length > 1 ? SIGN_OFF.exec(body[body.length - 1]) : null;
-    if (last && (thread || CLOSING.test(body[body.length - 2]))) add(last[1]);
+    body.forEach((t, i) => {
+      const hello = i === 0 || letter ? GREETING.exec(t) ?? (letter ? INLINE_GREETING.exec(t) : null) : null;
+      // GREETING ignores case for "hey", so check the name itself is written as one.
+      if (hello && /^\p{Lu}/u.test(hello[1])) add(hello[1]);
+      const bare = i === 0 && thread ? BARE_GREETING.exec(t) : null;
+      if (bare) add(bare[1]);
+      const atEnd = i > 0 && i === body.length - 1 && (thread || CLOSING.test(body[i - 1])) ? SIGN_OFF.exec(t) : null;
+      const name = signedOff(body, i) ?? atEnd;
+      if (name) add(name[1]);
+    });
   }
   const mine = new Set(keep.flatMap((k) => [k, ...k.split(/\s+/)]).map((k) => k.toLowerCase()));
   return uniqueNames(found).filter((n) => !mine.has(n.toLowerCase()) && !/^(?:all|everyone|folks|team|guys|there|me)$/i.test(n));
