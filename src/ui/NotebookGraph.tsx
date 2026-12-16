@@ -120,6 +120,8 @@ export function NotebookGraph({ notebook, myName, onOpen, onPositions }: Props) 
   };
 
   const pinned = notebook.entries.some((e) => e.pos);
+  // Too small to read when zoomed out, and they hide the lines.
+  const showLabels = view.k >= 0.65;
 
   return (
     <div class="graph">
@@ -140,7 +142,7 @@ export function NotebookGraph({ notebook, myName, onOpen, onPositions }: Props) 
             return (
               <g key={l.id}>
                 <line class="edge" x1={a.x} y1={a.y} x2={a.x + (b.x - a.x) * stop} y2={a.y + (b.y - a.y) * stop} marker-end="url(#arrow)" />
-                {l.label && <text class="edge-label" x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 3}>{short(l.label)}</text>}
+                {l.label && showLabels && <text class="edge-label" x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 3}>{short(l.label)}</text>}
               </g>
             );
           })}
@@ -156,6 +158,7 @@ export function NotebookGraph({ notebook, myName, onOpen, onPositions }: Props) 
           })}
         </g>
       </svg>
+      {!showLabels && notebook.links.some((l) => l.label) && <div class="graph-hint tiny muted">Zoom in to read the links</div>}
       <div class="graph-tools">
         <button class="icon" aria-label="Zoom in" onClick={() => zoom(1.3)}>+</button>
         <button class="icon" aria-label="Zoom out" onClick={() => zoom(1 / 1.3)}>−</button>

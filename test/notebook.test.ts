@@ -104,3 +104,15 @@ describe('diagram layout', () => {
     expect(Math.hypot(b.x - c.x, b.y - c.y)).toBeGreaterThan(40);
   });
 });
+
+describe('a busy diagram', () => {
+  it('leaves room for every name, around pinned notes too', () => {
+    const nodes = Array.from({ length: 45 }, (_, i) => ({ id: `n${i}`, pos: i === 3 ? { x: 20, y: 10 } : null }));
+    const links = nodes.slice(1).map((n, i) => ({ from: n.id, to: `n${i % 4}` }));
+    const at = layout(nodes, links);
+    expect(at.get('n3')).toEqual({ x: 20, y: 10 });
+    const pts = [...at.values()];
+    const overlaps = pts.flatMap((a, i) => pts.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < 100 && Math.abs(a.y - b.y) < 55));
+    expect(overlaps).toHaveLength(0);
+  });
+});

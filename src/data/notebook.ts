@@ -58,6 +58,8 @@ export interface Notebook {
   birth: { at: number; age: number } | null;
   /** Set in the notebook when the sheet has no age, or the wrong one. */
   ageOverride?: number | null;
+  /** Real people (players, the DM) kept out of notes read by the AI. */
+  privateNames?: string[];
 }
 
 export const emptyNotebook = (slug: string): Notebook => ({

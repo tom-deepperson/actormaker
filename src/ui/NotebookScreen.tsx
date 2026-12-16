@@ -1,7 +1,7 @@
 /** Adventure notebook for one character: Notes, Diagram and Timeline. */
 import { useEffect, useState } from 'preact/hooks';
 import { loadCharacter, loadNotebook, updateNotebook } from '../data/db';
-import type { CharacterSheet } from '../data/model';
+import { type CharacterSheet, displayName } from '../data/model';
 import {
   type Entry, type EntryKind, type Link, type Notebook, type Unit, DAY, HOUR, KIND_ICON, KIND_LABEL, KINDS, ME, UNITS,
   ageAt, bornFor, dayNumber, deleteEntry, formatSpan, formatWhen, linksOf, newId, nowMinutes, passTime, removeStep, saveEntry,
@@ -10,6 +10,7 @@ import {
 import { sheetTitle } from '../data/viewContext';
 import type { SheetSettings } from './SheetScreen';
 import { NotebookGraph } from './NotebookGraph';
+import { type ImportState, NotebookImport, emptyImport } from './NotebookImport';
 import { Card, Dialog, TextField } from './common';
 
 type Tab = 'notes' | 'graph' | 'timeline';
@@ -19,12 +20,23 @@ type Change = (fn: (n: Notebook) => Notebook) => void;
 
 const TAB_KEY = 'actormaker.notebookTab';
 
-export function NotebookScreen({ slug, settings, onBack }: { slug: string; settings: SheetSettings; onBack: () => void }) {
+interface Props {
+  slug: string;
+  /** Showing "fill from a photo or text" instead of the tabs. */
+  adding: boolean;
+  settings: SheetSettings;
+  onBack: () => void;
+  onAdd: () => void;
+  toast: (m: string) => void;
+}
+
+export function NotebookScreen({ slug, adding, settings, onBack, onAdd, toast }: Props) {
   const [sheet, setSheet] = useState<CharacterSheet | null>(null);
   const [notebook, setNotebook] = useState<Notebook | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(() => (sessionStorage.getItem(TAB_KEY) as Tab | null) ?? 'notes');
   const [editing, setEditing] = useState<Editing>(null);
+  const [importing, setImporting] = useState<ImportState>(emptyImport);
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
 
   useEffect(() => {
@@ -52,6 +64,41 @@ export function NotebookScreen({ slug, settings, onBack }: { slug: string; setti
     if (entry) setEditing({ entry, fresh: false });
   };
 
+  if (adding) {
+    const alias = sheet?.identity?.cultAlias?.trim();
+    const name = sheet ? displayName(sheet) : '';
+    return (
+      <>
+        <header class="topbar">
+          <div class="topbar-row">
+            <button class="icon ghost" aria-label="Back to the notebook" onClick={onBack}>←</button>
+            <h1>{importing.draft ? 'Check what was found' : 'Add from photo or text'}</h1>
+          </div>
+        </header>
+        <main>
+          {error && <div class="banner warn">{error}</div>}
+          {notebook && sheet && (
+            <NotebookImport
+              notebook={notebook}
+              me={{ shown: alias || name, secret: alias && alias !== name ? name : null }}
+              state={importing}
+              onState={setImporting}
+              onSave={(fn) => {
+                updateNotebook(slug, fn).then((next) => {
+                  setNotebook(next);
+                  setImporting(emptyImport);
+                  toast('Added to your notebook.');
+                  onBack();
+                }, fail);
+              }}
+              toast={toast}
+            />
+          )}
+        </main>
+      </>
+    );
+  }
+
   return (
     <>
       <header class="topbar">
@@ -68,6 +115,9 @@ export function NotebookScreen({ slug, settings, onBack }: { slug: string; setti
       </header>
       <main>
         {error && <div class="banner warn">{error}</div>}
+        {notebook && sheet && (
+          <button class="wide" onClick={onAdd}>{importing.draft ? '✨ Finish checking what was found' : '✨ Add from a photo or text'}</button>
+        )}
         {notebook && sheet && tab === 'notes' && <NotesTab notebook={notebook} onAdd={add} onOpen={open} />}
         {notebook && sheet && tab === 'graph' && (
           <>
@@ -353,7 +403,7 @@ function TimelineTab({ notebook, fromSheet, myName, onAdd, onOpen, change }: {
 
   const row = (i: (typeof items)[number]) => {
     const myAge = birth && i.key !== ME && i.at >= birth.at ? ageAt(birth.at, i.at) : null;
-    const meta = [formatWhen(i.at, now), i.at >= 0 ? `Day ${dayNumber(i.at)}` : null, myAge !== null ? `you were ${myAge}` : birth && i.at < birth.at ? 'before you were born' : null];
+    const meta = [formatWhen(i.at, now), i.at >= 0 ? `Day ${dayNumber(i.at)}` : null, myAge !== null ? `${i.at > now ? "you'll be" : 'you were'} ${myAge}` : birth && i.at < birth.at ? 'before you were born' : null];
     const body = (
       <>
         <div class="tiny muted">{meta.filter(Boolean).join(' · ')}</div>

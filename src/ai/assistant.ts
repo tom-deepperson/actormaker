@@ -7,6 +7,8 @@ import { eventPrompt, extractJson, importPrompt, levelUpBuildPrompt, levelUpPlan
 import { compareSheets, extractChangeSummary, overlayTopLevel, sheetFrom, stripChangeSummary } from './sheetMerge';
 import { type LevelUpPlan, parsePlan, resolvePlan } from './levelUp';
 import { parseImportReply } from './importSheet';
+import type { Notebook } from '../data/notebook';
+import { type Draft, type Me, extractPrompt, parseExtraction } from './notebookExtract';
 
 /** Keys live only in this device's IndexedDB settings store, which backups and exports never include. */
 export async function loadAiSettings(): Promise<AiSettings> {
@@ -95,6 +97,16 @@ export async function research(settings: AiSettings, sheet: CharacterSheet | nul
 export async function importCharacter(settings: AiSettings, attachments: AiAttachment[], extraText: string, edition: string | null, playerNotes: string, signal?: AbortSignal): Promise<CharacterSheet> {
   const raw = await callModel(settings, importPrompt(rulesForEdition(edition), edition, playerNotes, extraText), { attachments, signal });
   return parseImportReply(raw);
+}
+
+/**
+ * Story notes and links from photos or text. `text` must already be through `redactSource`; `names` are the real
+ * people to keep out of the result. No web search: it isn't needed, and queries could carry names.
+ */
+export async function extractNotebook(settings: AiSettings, me: Me, notebook: Notebook, text: string, attachments: AiAttachment[], names: string[], signal?: AbortSignal): Promise<Draft> {
+  const prompt = extractPrompt(me, notebook.entries, text, attachments.length > 0);
+  const raw = await callModel(settings, prompt, { webSearch: false, attachments, signal });
+  return parseExtraction(raw, me, notebook, names);
 }
 
 /** Only http(s) links from a model reply are opened. */

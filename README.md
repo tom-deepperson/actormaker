@@ -21,6 +21,12 @@ Stack: Vite + TypeScript + Preact, a hand-written service worker, Vitest. The bu
   takes events as "how long ago" the DM says they happened, shows births (yours from the sheet's age, and any person you
   give an age), and keeps a day count: a short rest adds an hour, a long rest a day (or 8 hours, your choice), and you
   can add time that passes. Removing a time-log entry winds the clock back (it doesn't undo the rest's HP or slots). Saved per character and included in backups.
+- **Notebook from a photo or text (✨ in the notebook):** photograph your notes (or pick images or a PDF), or paste an
+  email, chat or session write-up, and the AI finds the story's people, places, things, events and factions and the links
+  between them. You check, edit or untick everything before it is saved; things already in the notebook are added to, not
+  repeated. Email headers, addresses, phone numbers, web links and the names on the "Never include" list (found for you
+  in headers, greetings and "Character (Player)") are taken out of text on the device before it is sent, and the screen
+  shows exactly what goes out. Pictures and PDFs are sent as they are, and real names are left out of the result.
 - **Coins and encumbrance:** gain and spend with automatic change, set exact amounts, coin weight, and variant encumbrance (sheet rule or player toggle).
 - **Inventory:** consumables, carried gear, storage locations (stash and take), magic items.
 - **DM handoff:** player-safe or DM copy, with copy, share (Web Share) or file download.
@@ -46,7 +52,7 @@ Stack: Vite + TypeScript + Preact, a hand-written service worker, Vitest. The bu
   originals on your computer and add them again if the browser clears its storage.
 - **AI assistant (✨ on a sheet):** level up in two steps (the AI looks up what the level grants, you make every choice
   and set HP, then it builds the sheet and you review it), table events ("got Boots of Elvenkind") with a change list to
-  accept, and rules research with sources. Uses your own Gemini, OpenAI or Anthropic API key; web search is always on.
+  accept, and rules research with sources. Uses your own Gemini, OpenAI or Anthropic API key; web search is on, except when reading notes for the notebook.
 - **Scan a sheet (home screen):** take a photo of each page or pick photos, a PDF (up to 14 MB) or a text file, and the
   AI builds the character. Photos are shrunk to 1800 px JPEG on the device first; a real `character.json` imports
   directly without the AI.
@@ -149,7 +155,8 @@ assets are cached). Data in IndexedDB is not touched by updates.
 API keys are stored only in this browser's IndexedDB on this device. They are never included in backups, exports
 or DM handoffs, and they are sent only to the provider you picked. The provider is called straight from the browser
 (Anthropic with its `anthropic-dangerous-direct-browser-access` header). When you use the assistant, the character
-sheet (or the pages you scan) goes to that provider with your key.
+sheet (or the pages and notes you add) goes to that provider with your key. Note text has the names and contact
+details above taken out first; the names of your character and of notes already in the notebook go with it.
 
 Every GitHub Pages site under the same `<user>.github.io` address shares one browser origin, so another Pages site
 of the same account could read this storage. Keep untrusted projects off that account, or serve the app from its own
@@ -160,7 +167,8 @@ domain.
 ```
 src/data/       app logic (no UI): model + parsing, tracker, coins, classes, combat, encumbrance,
                 DM handoff, view context (alias / player-safe), IndexedDB storage and backup
-src/ai/         AI assistant: provider HTTP calls, prompts, level-up planner, sheet merge, import and scan
+src/ai/         AI assistant: provider HTTP calls, prompts, level-up planner, sheet merge, import and scan,
+                notebook extraction and removal of real names
 src/ui/         Preact screens and components
 src/sw.js       service worker template (vite.config.ts fills in the precache list and version)
 src/assets/     conditions.json, kit_timers.json, rules/ and help/ (bundled into the app)

@@ -110,7 +110,7 @@ export function AiSettingsDialog({ onClose, toast }: { onClose: () => void; toas
       }
     >
       <p class="small muted" style={{ margin: 0 }}>
-        Level-up, table events, rules research and sheet scanning use your own API key. Pick a provider and paste its key.
+        Level-up, table events, rules research, sheet scanning and notebook reading use your own API key. Pick a provider and paste its key.
       </p>
       <div class="seg">
         {(['gemini', 'openai', 'anthropic'] as AiProvider[]).map((x) => (
@@ -183,7 +183,7 @@ export function AiSettingsDialog({ onClose, toast }: { onClose: () => void; toas
 
       <div class="tiny muted">
         Keys are kept only in this browser on this device. They are never put in backups, exports or handoffs.
-        When you use the assistant, the character sheet (or the pages you scan) is sent to {PROVIDER_NAME[p]} with your key. Web search is on for every request.
+        When you use the assistant, the character sheet (or the pages and notes you add) is sent to {PROVIDER_NAME[p]} with your key. Web search is on, except when reading notes for the notebook.
       </div>
     </Dialog>
   );

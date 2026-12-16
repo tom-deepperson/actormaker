@@ -10,21 +10,21 @@ import { NotebookScreen } from './ui/NotebookScreen';
 
 /**
  * Hash routing so the back button works and GitHub Pages needs no server rewrites:
- * #/c/<slug> (sheet), #/c/<slug>/ai (AI assistant), #/c/<slug>/portrait and /play (scene modes), #/c/<slug>/notebook,
+ * #/c/<slug> (sheet), #/c/<slug>/ai (AI assistant), #/c/<slug>/portrait and /play (scene modes), #/c/<slug>/notebook (and /notebook/add),
  * #/scan (build from photos), anything else is home.
  */
 type Route =
   | { screen: 'home' }
-  | { screen: 'sheet' | 'ai' | 'portrait' | 'play' | 'notebook'; slug: string }
+  | { screen: 'sheet' | 'ai' | 'portrait' | 'play' | 'notebook' | 'notebook/add'; slug: string }
   | { screen: 'scan' };
 
 function readRoute(): Route {
   const h = location.hash;
   if (/^#\/scan\/?$/.test(h)) return { screen: 'scan' };
-  const m = /^#\/c\/([^/]+)(?:\/(ai|portrait|play|notebook))?\/?$/.exec(h);
+  const m = /^#\/c\/([^/]+)(?:\/(ai|portrait|play|notebook(?:\/add)?))?\/?$/.exec(h);
   if (!m) return { screen: 'home' };
   const slug = decodeURIComponent(m[1]);
-  return { screen: (m[2] as 'ai' | 'portrait' | 'play' | 'notebook' | undefined) ?? 'sheet', slug };
+  return { screen: (m[2] as 'ai' | 'portrait' | 'play' | 'notebook' | 'notebook/add' | undefined) ?? 'sheet', slug };
 }
 
 const DEFAULT_SHEET: SheetSettings = { ctx: defaultViewContext, mode: 'combat', trackEncumbrance: false };
@@ -87,8 +87,16 @@ export function App() {
           onNotebook={() => go(`#/c/${encodeURIComponent(route.slug)}/notebook`)}
           toast={toast}
         />
-      ) : route.screen === 'notebook' ? (
-        <NotebookScreen key={route.slug} slug={route.slug} settings={sheetSettings} onBack={() => back(`#/c/${encodeURIComponent(route.slug)}`)} />
+      ) : route.screen === 'notebook' || route.screen === 'notebook/add' ? (
+        <NotebookScreen
+          key={`notebook:${route.slug}`}
+          slug={route.slug}
+          adding={route.screen === 'notebook/add'}
+          settings={sheetSettings}
+          onBack={() => back(`#/c/${encodeURIComponent(route.slug)}${route.screen === 'notebook/add' ? '/notebook' : ''}`)}
+          onAdd={() => go(`#/c/${encodeURIComponent(route.slug)}/notebook/add`)}
+          toast={toast}
+        />
       ) : route.screen === 'portrait' || route.screen === 'play' ? (
         <PortraitScreen
           key={`${route.screen}:${route.slug}`}

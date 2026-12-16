@@ -154,6 +154,8 @@ export function extractAnthropicText(body: string): string | null {
 // ---------------------------------------------------------------- transport
 
 export class AiError extends Error {}
+/** The answer hit the model's output limit. */
+export class AiTruncatedError extends AiError {}
 
 async function post(url: string, headers: Record<string, string>, body: Json, label: string, signal?: AbortSignal): Promise<string> {
   // One controller for both the player's Cancel and the timeout (AbortSignal.any is too new for older iPhones).
@@ -189,7 +191,7 @@ async function post(url: string, headers: Record<string, string>, body: Json, la
 
 function checkAndExtract(raw: string, label: string, truncated: (b: string) => boolean, extract: (b: string) => string | null): string {
   if (truncated(raw)) {
-    throw new AiError(`${label} response was cut off before the JSON finished (output token limit). Try a model with a larger output limit.`);
+    throw new AiTruncatedError(`${label} response was cut off before the JSON finished (output token limit). Try a model with a larger output limit.`);
   }
   const out = extract(raw);
   if (!out) throw new AiError(`Could not read model text from ${label}.`);

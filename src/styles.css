@@ -470,6 +470,7 @@ details.log summary { cursor: pointer; padding: 6px 0; }
 .graph { position: relative; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
 .graph svg { display: block; width: 100%; height: min(62dvh, 640px); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .graph-tools { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; align-items: center; }
+.graph-hint { position: absolute; left: 12px; top: 8px; pointer-events: none; }
 .graph .node { cursor: pointer; }
 .graph .node circle { fill: color-mix(in srgb, var(--c) 18%, var(--surface)); stroke: var(--c); stroke-width: 2.5; }
 .graph text { text-anchor: middle; fill: var(--text); }
@@ -486,3 +487,10 @@ details.log summary { cursor: pointer; padding: 6px 0; }
 .tl-item { display: block; width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 8px 12px; min-height: 0; font-weight: 400; }
 .tl-detail { white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .timeline .tl-now { font-weight: 700; color: var(--accent); padding: 8px 0; }
+
+/* Reviewing notes found in a photo or text. */
+.sent-text { max-height: 260px; overflow: auto; padding: 10px; border-radius: 10px; background: var(--surface-2); }
+.import-bar {
+  position: sticky; bottom: 0; display: flex; gap: 8px; padding: 10px 0 calc(env(safe-area-inset-bottom) + 10px);
+  background: var(--bg); border-top: 1px solid var(--line);
+}

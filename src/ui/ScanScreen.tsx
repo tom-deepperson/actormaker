@@ -138,7 +138,7 @@ export function ScanScreen({ onBack, onOpen, toast }: Props) {
   );
 }
 
-function PageThumb({ file, disabled, onRemove }: { file: File; disabled: boolean; onRemove: () => void }) {
+export function PageThumb({ file, disabled, onRemove }: { file: File; disabled: boolean; onRemove: () => void }) {
   const image = fileMime(file).startsWith('image/');
   const url = useMemo(() => (image ? URL.createObjectURL(file) : null), [file, image]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
